@@ -10,31 +10,7 @@ import Foundation
 class YouTubeService {
     static let shared = YouTubeService()
     
-    private var ytDlpPath: String {
-        // 優先使用系統安裝的 yt-dlp（避免權限問題）
-        let systemPaths = [
-            "/opt/homebrew/bin/yt-dlp",  // Apple Silicon Mac
-            "/usr/local/bin/yt-dlp",     // Intel Mac
-            "/opt/local/bin/yt-dlp"      // MacPorts
-        ]
-        
-        for path in systemPaths {
-            if FileManager.default.fileExists(atPath: path) {
-                print("✓ 找到 yt-dlp: \(path)")
-                return path
-            }
-        }
-        
-        // 最後才嘗試使用 bundle 中的版本
-        if let path = Bundle.main.path(forResource: "yt-dlp", ofType: nil) {
-            print("✓ 使用 Bundle yt-dlp: \(path)")
-            return path
-        }
-        
-        // 默認路徑
-        print("⚠️ 使用默認路徑（可能不存在）: /opt/homebrew/bin/yt-dlp")
-        return "/opt/homebrew/bin/yt-dlp"
-    }
+    private var ytDlpPath: String { YtDlpLocator.path }
     
     private init() {
         setupExecutablePermissions()
@@ -83,6 +59,14 @@ class YouTubeService {
             var environment = ProcessInfo.processInfo.environment
             environment["PYTHONHOME"] = ""
             environment["PYTHONPATH"] = ""
+            environment["TMPDIR"] = NSTemporaryDirectory()
+            // 從 Finder 啟動時 PATH 只有系統路徑，補上 Homebrew 讓 yt-dlp 找到 deno/ffmpeg
+            let homebrewPaths = "/opt/homebrew/bin:/usr/local/bin"
+            if let existingPath = environment["PATH"] {
+                environment["PATH"] = "\(homebrewPaths):\(existingPath)"
+            } else {
+                environment["PATH"] = homebrewPaths
+            }
             process.environment = environment
             
             // 用於收集輸出

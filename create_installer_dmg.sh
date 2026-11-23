@@ -40,6 +40,18 @@ if [ -f "$ICON_FILE" ]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile AppIcon.icns" "$APP_PATH/Contents/Info.plist" 2>/dev/null || \
     /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon.icns" "$APP_PATH/Contents/Info.plist"
     touch "$APP_PATH"
+
+    # 修改 Info.plist 會破壞簽章，使用原簽名身分重新簽署（否則 Apple Silicon 會顯示「已損毀」）
+    SIGN_IDENTITY=$(codesign -dvv "$APP_PATH" 2>&1 | awk -F= '/^Authority=/{print $2; exit}')
+    if [ -n "$SIGN_IDENTITY" ]; then
+        codesign --force --sign "$SIGN_IDENTITY" \
+            --preserve-metadata=identifier,entitlements,requirements,flags,runtime \
+            "$APP_PATH"
+    else
+        codesign --force --sign - --preserve-metadata=identifier,entitlements,flags,runtime "$APP_PATH"
+    fi
+    codesign --verify --deep --strict "$APP_PATH"
+    echo -e "${GREEN}✓ 已重新簽署: ${SIGN_IDENTITY:-ad-hoc}${NC}"
 else
     echo -e "${YELLOW}⚠ 未找到圖標文件${NC}"
 fi

@@ -128,7 +128,14 @@ class DownloadManager: ObservableObject {
                 
                 self.activeDownloads.remove(item.id)
                 self.activeProcesses.removeValue(forKey: item.id)
-                
+                item.processID = nil
+
+                // 使用者已取消：不要用「失敗」覆蓋「已取消」狀態
+                if case .cancelled = item.status {
+                    self.processQueue()
+                    return
+                }
+
                 switch result {
                 case .success(let fileURL):
                     // 檢查文件大小
@@ -174,7 +181,11 @@ class DownloadManager: ObservableObject {
             }
         )
         
-        activeProcesses[item.id] = process
+        // 只有成功啟動的進程才記錄 PID（未啟動時 processIdentifier 為 0，kill(0) 會打到整個進程組）
+        if process.isRunning, process.processIdentifier > 0 {
+            activeProcesses[item.id] = process
+            item.processID = process.processIdentifier
+        }
     }
     
     func pauseDownload(_ item: DownloadItem) {

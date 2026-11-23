@@ -39,3 +39,29 @@ struct Constants {
         static let settingsWindowHeight: CGFloat = 700
     }
 }
+
+/// 定位 yt-dlp 執行檔
+enum YtDlpLocator {
+    /// 優先使用 App 內附的 yt-dlp（隨 App 發佈、版本可控），系統安裝的版本僅作為備用
+    static var path: String {
+        let fm = FileManager.default
+
+        if let bundled = Bundle.main.path(forResource: "yt-dlp", ofType: nil),
+            fm.isExecutableFile(atPath: bundled)
+        {
+            return bundled
+        }
+
+        let systemPaths = [
+            "/opt/homebrew/bin/yt-dlp",  // Apple Silicon Mac
+            "/usr/local/bin/yt-dlp",  // Intel Mac
+            "/opt/local/bin/yt-dlp",  // MacPorts
+        ]
+        if let found = systemPaths.first(where: { fm.isExecutableFile(atPath: $0) }) {
+            return found
+        }
+
+        // 默認路徑（可能不存在，呼叫端會檢查並提示安裝）
+        return "/opt/homebrew/bin/yt-dlp"
+    }
+}
